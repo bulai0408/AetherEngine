@@ -53,6 +53,13 @@ the public-API contract.
   `setRate` in between was lost: the clock ran at 1.0 while `rate` said 2.0. It now reads the speed when the
   clock arms.
 
+- **AirPlay to a receiver that refuses an HDR master starts in about 3 s instead of 8 or never (AE#1150).**
+  Three things added up on an iPhone sending a 4K HDR10 title to a Mac mini on an SDR display. Going onto the
+  receiver rebuilt the session, which reopened the source for 2.3 s; it now swaps the player's item onto the
+  LAN address. The watchdog waited a flat 5 s; it now calls a refusal after 2.5 s paused against the play
+  intent with nothing fetched. And it counted the sender's own segment fetches over the LAN address as the
+  receiver starting, so the media fallback could never come; only fetches from another device count now.
+
 ## [7.78.0] - 2026-11-30
 
 ### Added
