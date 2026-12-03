@@ -1341,6 +1341,7 @@ public final class HLSVideoEngine: @unchecked Sendable {
         liveJoinProfile: LiveJoinProfile = .standard,
         sourceOpenPolicy: SourceOpenPolicy = .init(),
         untaggedVideoColor: UntaggedVideoColor = .standard,
+        decryption: ClearKeyDecryption? = nil,
         diagnosticContext: SourceNetworkDiagnostics.Context? = nil,
         liveStartupGraceSeconds: TimeInterval? = nil,
         liveStartupSingleSegmentMinimumSeconds: TimeInterval? = nil,
@@ -1388,6 +1389,7 @@ public final class HLSVideoEngine: @unchecked Sendable {
             .skippingAttachments()
             .withSourceOpenPolicy(sourceOpenPolicy)
             .withUntaggedVideoColor(untaggedVideoColor)
+            .withDecryption(decryption)
             .withDiagnosticContext(diagnosticContext)
         self.dvModeAvailable = dvModeAvailable
         self.displaySupportsHDR = displaySupportsHDR
@@ -1653,6 +1655,7 @@ public final class HLSVideoEngine: @unchecked Sendable {
         DemuxerOpenProfile.restartReopen
             .withSourceOpenPolicy(openProfile.sourceOpenPolicy)
             .withUntaggedVideoColor(openProfile.untaggedVideoColor)
+            .withDecryption(openProfile.decryption)
             .withDiagnosticContext(openProfile.diagnosticContext)
             .withSequentialOrigin(sequentialOrigin, declaredDuration: declaredDurationSeconds)
             .withHeldSourceConnection(heldSourceConnection)
@@ -4096,14 +4099,16 @@ public final class HLSVideoEngine: @unchecked Sendable {
             extradata: cfg.codecpar.pointee.extradata.map { UnsafePointer($0) },
             size: Int(cfg.codecpar.pointee.extradata_size))
         let url = sourceURL, headers = sourceHTTPHeaders, headerStore = requestHeaders
+        let decryption = openProfile.decryption
         let reader = IFrameSideReader(
             open: { dem in
                 if let custom {
                     try dem.open(reader: custom.reader, formatHint: custom.formatHint,
-                                 profile: .iFrameSideDemuxer)
+                                 profile: DemuxerOpenProfile.iFrameSideDemuxer.withDecryption(decryption))
                 } else {
                     try dem.open(url: url, extraHeaders: headers,
-                                 profile: DemuxerOpenProfile.iFrameSideDemuxer.withRequestHeaders(headerStore),
+                                 profile: DemuxerOpenProfile.iFrameSideDemuxer.withRequestHeaders(headerStore)
+                                    .withDecryption(decryption),
                                  isLive: false)
                 }
             },

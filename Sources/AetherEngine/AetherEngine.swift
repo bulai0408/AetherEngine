@@ -5590,6 +5590,13 @@ public final class AetherEngine: ObservableObject {
             lastDetectedVideoCodec = detectedCodecID
         }
 
+        // AE#1180: an encrypted source without keys is the host's answer to give, on a URL as on a
+        // custom reader. Reopening it on either route would only meet the same refusal.
+        if case .encryptedWithoutKey? = probeFailure as? DemuxerError {
+            publishError(.encryptedWithoutKey, AetherEngineError.encryptedWithoutKey.errorDescription ?? "")
+            throw AetherEngineError.encryptedWithoutKey
+        }
+
         // Custom sources have no URL to reopen from: a failed probe is fatal.
         if case .custom(let reader, _) = source, !probeOpened {
             // The engine's own live HLS ingest knows why it handed the probe nothing: its playlist
@@ -9769,6 +9776,9 @@ public enum AetherEngineError: Error, LocalizedError {
     /// The local relay that carries a `timelineOrigin` could not be stood up, so the load stops rather
     /// than play the stream on its own clock.
     case timelineOriginRelayUnavailable
+    /// AE#1180: the source's audio or video is CENC-encrypted and `LoadOptions.decryption` holds no
+    /// key for it. Load it again with the keys; nothing was decoded.
+    case encryptedWithoutKey
 
     public var errorDescription: String? {
         switch self {
@@ -9789,6 +9799,8 @@ public enum AetherEngineError: Error, LocalizedError {
             return "timelineOrigin needs LoadOptions.nativeRemoteHLS and a URL source"
         case .timelineOriginRelayUnavailable:
             return "The local relay for timelineOrigin could not start"
+        case .encryptedWithoutKey:
+            return "The source is encrypted and LoadOptions.decryption holds no key for it"
         }
     }
 }
