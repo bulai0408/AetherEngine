@@ -26,6 +26,13 @@ the public-API contract.
   `file://` URL ending in `.mpd` now takes the AE#859 path, on both routes and in `probe`. Its MPD-level
   `BaseURL` names the origin that gets credential headers; every other header reaches every representation host.
 
+### Fixed
+
+- **An audio-only session starts at a speed set right after `load` (AE#1186).** The FFmpeg audio host
+  kept the speed from when `play()` ran and armed its clock at it on the first decoded sample, so a
+  `setRate` in between was lost: the clock ran at 1.0 while `rate` said 2.0. It now reads the speed when the
+  clock arms.
+
 ## [7.78.0] - 2026-11-30
 
 ### Added
