@@ -19,6 +19,10 @@ the public-API contract.
   is requested whenever the current one is read, and the open asks for the first subsegment of every file
   at once. A body cut off part-way is fetched again from where it stopped and never kept short. First
   frame against a 150 ms, 8 Mb/s origin: 4.9 s to 1.3-1.7 s.
+- **Leaving an AirPlay receiver no longer reopens the source (AE#1213).** A session that went onto the
+  receiver by an item swap swaps back to the item the device played. A rebuild that does not come back on
+  the native path no longer settles a held external-playback edge as "AirPlay ended". The edge it holds
+  is settled by the next host load, against the receiver route, before that load serves anything.
 
 ### Added
 
