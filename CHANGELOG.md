@@ -10,6 +10,16 @@ the public-API contract.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A DASH title starts in about a second instead of five to twenty (AE#1212).** The open read each
+  representation file in 1 MiB blocks counted from byte 0 through the ranged reader's growing window: the
+  heads again, then 256 KiB, 512 KiB and 1 MiB requests in series, 3.5 MB before the first frame of a
+  480p title that needs 400 KB. Each request is now one subsegment as the sidx declares it, the next one
+  is requested whenever the current one is read, and the open asks for the first subsegment of every file
+  at once. A body cut off part-way is fetched again from where it stopped and never kept short. First
+  frame against a 150 ms, 8 Mb/s origin: 4.9 s to 1.3-1.7 s.
+
 ### Added
 
 - **`$airPlayRouteAwaitsLoad` tells a host when only its load moves the picture to the AirPlay receiver.**
