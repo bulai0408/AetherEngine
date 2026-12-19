@@ -13,12 +13,9 @@ the public-API contract.
 ### Changed
 
 - **External `AVPlayer` seeks on `nativeRemoteHLS` and cached loopback now publish `.nativeScrub` on `seekEvents` (AE#1315).**
-  Before, `.nativeScrub` fired only when an uncached loopback seek restarted the producer, so native PiP skips,
-  AirPlay receiver scrubs, and direct `currentAVPlayer.seek` calls on `nativeRemoteHLS` or cached loopback segments
-  published nothing on `seekEvents`. `NativeAVPlayerHost` now forwards external `AVPlayerItem.timeJumpedNotification`
-  events (excluding internal mount, recovery, capture, stall-nudge, and programmatic seeks) to `AetherEngine`,
-  which synchronizes `clock.currentTime` on the display axis before emitting `.landed` and shares one ticket with
-  any producer restart that follows.
+  A direct seek on the current player can now reach subscribers without a producer restart.
+  The engine publishes the display clock before a landing. Frame diagnostics keep their video
+  output attached while paused because removing it can cause a second time jump on macOS.
 
 ### Fixed
 
