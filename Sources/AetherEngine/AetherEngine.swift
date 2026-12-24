@@ -4721,6 +4721,8 @@ public final class AetherEngine: ObservableObject {
         host: NativeAVPlayerHost,
         isStarved: Bool
     ) {
+        // A failure surfaced while the seek was in flight is the end of it.
+        if case .error = state { return }
         let now = Date()
         if isStarved, now >= stallRecoveryWindowUntil {
             stallRecoveryWindowUntil = now.addingTimeInterval(Self.stallRecoveryWindowSeconds)
@@ -4736,14 +4738,15 @@ public final class AetherEngine: ObservableObject {
             windowUntil: stallRecoveryWindowUntil,
             reasserts: stallRecoveryReasserts
         )
-        let recoveredState = Self.seekRecoveredState(
+        // AE#1426: a player that stands because its item failed was not paused.
+        let recoveredState: PlaybackState = failureHoldsPlay ? .playing : Self.seekRecoveredState(
             transportIntentIsPlaying: transportIntentIsPlaying,
             statusIsPaused: statusIsPaused,
             shouldReassertPausedStatus: shouldReassertPausedStatus
         )
         state = recoveredState
         isBuffering = recoveredState == .playing
-            && liveStatus == .waitingToPlayAtSpecifiedRate
+            && (liveStatus == .waitingToPlayAtSpecifiedRate || (failureHoldsPlay && statusIsPaused))
         if shouldReassertPausedStatus {
             stallRecoveryReasserts += 1
             playIntentMirror.set(true)
