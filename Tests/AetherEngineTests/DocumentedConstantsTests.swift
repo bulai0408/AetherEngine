@@ -18,6 +18,14 @@ import AetherLibavcodec
 /// Adding a number to the docs? Pin it here in the same commit.
 @MainActor
 final class DocumentedConstantsTests: XCTestCase {
+    /// docs/architecture.md › Playback status: how long a mid-play failure is confirmed (AE#1426).
+    func testFailureConfirmationTimesMatchDocumentation() throws {
+        let docs = try documentation()
+        XCTAssertEqual(NativeAVPlayerHost.deferredFailureConfirmSeconds, 5)
+        XCTAssertEqual(AetherEngine.itemDeathConfirmSeconds, 3)
+        assertDocumented("5 s before a remote HLS failure is surfaced, 3 s before a loopback item is reloaded", docs)
+    }
+
     /// docs/api.md › `ewaLanczos` states the kernels' limits and libplacebo's values.
     func testEWALanczosLimitsMatchDocumentation() throws {
         let docs = try documentation()

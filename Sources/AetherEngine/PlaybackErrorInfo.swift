@@ -191,6 +191,7 @@ extension AetherEngine {
         // Nothing plays after a failure, whatever route is still mounted.
         publishNoDynamicRange()
         state = .error(info.message)
+        discardFailureHold()
     }
 
     /// AE#958: every route reports a reader that stopped reading in its own generic terms (the open,

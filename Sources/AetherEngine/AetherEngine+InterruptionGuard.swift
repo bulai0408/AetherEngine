@@ -63,6 +63,7 @@ extension AetherEngine {
 
     func noteAudioInterruptionBegan() {
         audioInterruptionActive = true
+        endFailureHold()
     }
 
     /// The interruption ended. Returns whether a play press was held meanwhile (and clears it).
