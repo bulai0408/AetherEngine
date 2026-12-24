@@ -1181,8 +1181,7 @@ final class NativeAVPlayerHost {
                     + "rate=\(rate) ready=\(ready) play intent \(old) -> \(intent)",
                     category: .engine
                 )
-                // An echo that changes nothing is nobody's play press.
-                if intent != old { self.playIntent = intent }
+                self.playIntent = intent
             }
         }
         notificationObservers.append(rateObs)
