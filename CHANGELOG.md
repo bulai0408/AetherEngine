@@ -10,6 +10,14 @@ the public-API contract.
 
 ## [Unreleased]
 
+### Added
+
+- **`setVarispeed(_:)` plays faster or slower with the pitch following, like a turntable (AE#1461).** `setRate` keeps the
+  pitch and silences the renderer for 35 to 75 ms at every change, so a speed that follows a finger was mostly silence.
+  Varispeed multiplies with it and can change many times a second without a gap. `supportsVarispeed` says whether the
+  session can do it: audio-only sessions the engine decodes to PCM. See
+  [api.md › Varispeed](docs/api.md#varispeed).
+
 ### Fixed
 
 - **A failure in the middle of playback no longer reads as a pause first (AE#1426).** When an item fails, AVPlayer

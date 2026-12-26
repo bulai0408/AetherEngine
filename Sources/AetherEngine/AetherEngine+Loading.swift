@@ -2920,6 +2920,7 @@ extension AetherEngine {
         host.bitstreamPassthrough = bitstreamPolicy
         self.audioHost = host
         startNowPlayingPublisher(.audioFFmpeg, sessionCenter: nil)
+        host.varispeed = desiredVarispeed
         applyDesiredVolume(to: host)
         applyDesiredRate(to: host)
         self.playlistShiftSeconds = 0
