@@ -17,6 +17,16 @@ the public-API contract.
   Varispeed multiplies with it and can change many times a second without a gap. `supportsVarispeed` says whether the
   session can do it: audio-only sessions the engine decodes to PCM. See
   [api.md › Varispeed](docs/api.md#varispeed).
+- **A scrub still from a second reader now says when it is from.** `timedStill(atSeconds:from:maxWidth:)` takes a
+  position on the axis `seek(to:)` takes and returns the keyframe still with the decoded frame's own time on that axis.
+  An extractor only knows the source's timestamps, so on a file that starts at 60 s a host that passed `currentTime`
+  got the wrong picture and could not tell. The answer is a `TimedStill`, so a still that stood back for playback is
+  told from a request that gave no picture. See
+  [api.md › Stills on the session's axis](docs/api.md#stills-on-the-sessions-axis).
+- **`makeFrameExtractor(reader:formatHint:)`** builds a session's extractor over a reader the host opened for stills, with
+  the session's decryption keys and its place behind playback. The public initializer takes no keys, and a host cannot
+  see when playback needs the line, so until now only a clone of the playback reader had both. A disc gives no still
+  this way.
 
 ## [7.87.0] - 2026-12-26
 
