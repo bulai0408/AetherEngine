@@ -28,6 +28,10 @@ the public-API contract.
 
 ### Fixed
 
+- **Stills from AVI and VFW Matroska files know their time.** Such a file states no presentation times. Playback uses
+  the decoder's placement instead, but `FrameExtractor` did not: a frame-accurate still returned the first keyframe
+  after the seek, and `scrubPreviewFrame` on a local file labelled it with the requested time. A frame that
+  still carries no time now returns nil there; `scrubThumbnail` shows it as before.
 - **A failure in the middle of playback no longer reads as a pause first (AE#1426).** When an item fails, AVPlayer
   stops at once and the engine watches for 3 to 5 s whether it recovers. In that time `playbackPhase` said `.paused`,
   although nobody had paused, so a host that reopened the source after `.error` came back paused. It now stays on
