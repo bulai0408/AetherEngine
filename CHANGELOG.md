@@ -28,6 +28,13 @@ the public-API contract.
   see when playback needs the line, so until now only a clone of the playback reader had both. A disc gives no still
   this way.
 
+### Fixed
+
+- **Stills from AVI and VFW Matroska files know their time.** Such a file states no presentation times. Playback uses
+  the decoder's placement instead, but `FrameExtractor` did not: a frame-accurate still returned the first keyframe
+  after the seek, and `scrubPreviewFrame` on a local file labelled it with the requested time. A frame that
+  still carries no time now returns nil there; `scrubThumbnail` shows it as before.
+
 ## [7.87.0] - 2026-12-26
 
 ### Added
