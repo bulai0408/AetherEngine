@@ -21,7 +21,7 @@ the public-API contract.
   position on the axis `seek(to:)` takes and returns the keyframe still with the decoded frame's own time on that axis.
   An extractor only knows the source's timestamps, so on a file that starts at 60 s a host that passed `currentTime`
   got the wrong picture and could not tell. The answer is a `TimedStill`, so a still that stood back for playback is
-  told from a request that gave no picture. See
+  told from a request that gave no picture, and `sourceReadFailed` tells one whose bytes did not come from both. See
   [api.md › Stills on the session's axis](docs/api.md#stills-on-the-sessions-axis).
 - **`makeFrameExtractor(reader:formatHint:)`** builds a session's extractor over a reader the host opened for stills, with
   the session's decryption keys and its place behind playback. The public initializer takes no keys, and a host cannot
@@ -33,6 +33,9 @@ the public-API contract.
   the decoder's placement instead, but `FrameExtractor` did not: a frame-accurate still returned the first keyframe
   after the seek, and `scrubPreviewFrame` on a local file labelled it with the requested time. A frame that
   still carries no time now returns nil there; `scrubThumbnail` shows it as before.
+- **A failed read no longer leaves `FrameExtractor` with half an index.** libavformat reads a Matroska file's Cues once.
+  When that read failed or was cancelled, every later still searched the file for its cluster until the extractor closed.
+  An open that has not given a picture without a failed read is now closed, and the next still reads the file again.
 
 ## [7.87.0] - 2026-12-26
 

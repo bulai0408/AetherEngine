@@ -37,8 +37,12 @@ public struct TimedStill: Sendable {
     /// When the frame in the picture is shown, measured from the decoded frame, never copied from the
     /// request. nil without an image, and nil for an image whose frame carried no timestamp.
     public let actualSeconds: Double?
-    init(outcome: StillOutcome, actualSeconds: Double? = nil) {
-        self.outcome = outcome; self.actualSeconds = actualSeconds
+    /// Whether a read of the source failed while this still was made, or ran out of its time. With
+    /// `.unavailable` it means the bytes did not come, so the same request may succeed later; without it,
+    /// asking again gives the same answer. A local file opened by URL never reports a failed read.
+    public let sourceReadFailed: Bool
+    init(outcome: StillOutcome, actualSeconds: Double? = nil, sourceReadFailed: Bool = false) {
+        self.outcome = outcome; self.actualSeconds = actualSeconds; self.sourceReadFailed = sourceReadFailed
     }
 }
 
@@ -428,7 +432,7 @@ public actor FrameExtractor: StillSource {
                     try context.ensureOpen()
                 } catch {
                     FrameDecodeContext.logOpenFailure(error)
-                    return FrameResult(image: nil)
+                    return FrameResult(image: nil, sourceReadFailed: context.sourceReadFailed)
                 }
                 var decodedSeconds: Double?
                 let image = context.decodeFrame(
@@ -445,10 +449,12 @@ public actor FrameExtractor: StillSource {
                     "[FrameExtractor] miss mode=\(mode) t=\(String(format: "%.2f", seconds))s "
                     + "took=\(String(format: "%.0f", ms))ms bytes=\(bytes) "
                     + "reopened=\(wasOpen ? "n" : "y") image=\(image == nil ? "nil" : "ok") "
+                    + "readFailed=\(context.sourceReadFailed ? "y" : "n") "
                     + "cancelled=\(token.isCancelled ? "y" : "n")",
                     category: .swPlayback, level: .verbose
                 )
-                return FrameResult(image: image, decodedSeconds: decodedSeconds)
+                return FrameResult(image: image, decodedSeconds: decodedSeconds,
+                                   sourceReadFailed: context.sourceReadFailed)
             }
         } onCancel: {
             token.cancel()
@@ -457,10 +463,13 @@ public actor FrameExtractor: StillSource {
         // reenter this actor. Never publish/cache that result or reset a newer request's idle timer.
         guard !isShutDown else { return TimedStill(outcome: .unavailable) }
         guard !Task.isCancelled, !token.isCancelled else { return TimedStill(outcome: .yielded) }
-        guard let image = result.image else { return TimedStill(outcome: .unavailable) }
+        guard let image = result.image else {
+            return TimedStill(outcome: .unavailable, sourceReadFailed: result.sourceReadFailed)
+        }
         cache.set(image, mode: mode, seconds: seconds, targetWidth: targetWidth, maxSize: maxSize,
                   decodedSeconds: result.decodedSeconds)
-        return TimedStill(outcome: .image(image), actualSeconds: result.decodedSeconds)
+        return TimedStill(outcome: .image(image), actualSeconds: result.decodedSeconds,
+                          sourceReadFailed: result.sourceReadFailed)
     }
 
     /// Run blocking work on the serial queue, awaiting the result without blocking the actor's executor.
@@ -471,7 +480,9 @@ public actor FrameExtractor: StillSource {
         let (result, area, order) = await withCheckedContinuation {
             (continuation: CheckedContinuation<(T, Int, Int), Never>) in
             decodeQueue.async {
+                context.beginRequest()
                 let result = work()
+                context.endRequest()
                 stamp.value += 1
                 continuation.resume(returning: (result, context.openDecoderPixelArea, stamp.value))
             }
@@ -534,4 +545,5 @@ public actor FrameExtractor: StillSource {
 private struct FrameResult: @unchecked Sendable {
     let image: CGImage?
     var decodedSeconds: Double?
+    var sourceReadFailed = false
 }
