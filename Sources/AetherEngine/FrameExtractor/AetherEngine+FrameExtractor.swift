@@ -114,13 +114,7 @@ extension AetherEngine {
             // Scrub preview runs a second demuxer concurrently with playback, so it
             // needs an independent reader; nil (scrub skipped) if the source can't clone.
             guard let clone = customReader?.makeIndependentReader() else { return nil }
-            // The selected disc title applies here too (AE#1170): a disc folder or a custom ISO
-            // reader is recognized like a URL image, and without the id the stills came from the
-            // main title whatever was playing.
-            return FrameExtractor(reader: clone, formatHint: customFormatHint,
-                                  selectTitleID: activeDiscTitleID,
-                                  decryption: loadedOptions.decryption,
-                                  yieldWhile: sessionYieldSignal())
+            return makeFrameExtractor(reader: clone, formatHint: customFormatHint)
         }
         guard let url = loadedURL else { return nil }
         // For a disc image, pin the extractor to the currently-selected title so stills follow the
@@ -132,12 +126,89 @@ extension AetherEngine {
                               yieldWhile: sessionYieldSignal())
     }
 
+    /// Session-coupled extractor over a reader the host opened for stills, or nil if nothing is loaded
+    /// (the reader then stays the caller's). A still reads one keyframe here and there, so a host that
+    /// serves its own bytes may want to fetch them differently than for playback;
+    /// `makeIndependentReader()` cannot say that, since subtitles and attachments open their readers
+    /// through it too. The extractor decrypts with the session's keys (`LoadOptions.decryption`),
+    /// follows the selected disc title and yields to playback like `makeFrameExtractor()`, and it owns
+    /// the reader and closes it on teardown.
+    ///
+    /// The reader must carry the loaded source's timestamps: the same file, or the video file of a
+    /// source that keeps its audio in another.
+    public func makeFrameExtractor(reader: IOReader, formatHint: String? = nil) -> FrameExtractor? {
+        guard loadedURL != nil else { return nil }
+        // The selected disc title applies here too (AE#1170): a disc folder or a custom ISO reader is
+        // recognized like a URL image, and without the id the stills came from the main title whatever
+        // was playing.
+        return FrameExtractor(reader: reader, formatHint: formatHint,
+                              selectTitleID: activeDiscTitleID,
+                              decryption: loadedOptions.decryption,
+                              yieldWhile: sessionYieldSignal())
+    }
+
     /// Session-coupled extractor over a HOST-chosen URL: stills often come from the original
     /// file even while playback runs a different representation (e.g. a transcode), so the
     /// extraction URL cannot be derived from the loaded one. The yield coupling is the same
     /// as `makeFrameExtractor()`: the extractor's link traffic defers to a starved pipeline.
     public func makeFrameExtractor(url: URL, httpHeaders: [String: String] = [:]) -> FrameExtractor {
         FrameExtractor(url: url, httpHeaders: httpHeaders, yieldWhile: sessionYieldSignal())
+    }
+
+    /// The keyframe still for a position on the session's axis, the one `seek(to:)` takes and
+    /// `currentTime` publishes, with the time of the frame it shows on that same axis. `extractor` is
+    /// one of this session's (`makeFrameExtractor()` or `makeFrameExtractor(reader:formatHint:)`),
+    /// which by itself only knows the source's timestamps. The two differ on a source that does not
+    /// start at 0, and by a different amount per route.
+    ///
+    /// `.yielded` is worth asking again: playback needs the line, a newer request took over, or the
+    /// session is still loading or was rebuilt meanwhile. `.unavailable` is an answer: no picture could
+    /// be made there, or the session has no fixed relation to the source's timestamps (live, remote
+    /// HLS played by AVPlayer, a sequential origin, audio only, nothing loaded).
+    public func timedStill(atSeconds seconds: Double, from extractor: FrameExtractor,
+                           maxWidth: Int = 320) async -> TimedStill {
+        guard seconds.isFinite, seconds >= 0 else { return TimedStill(outcome: .unavailable) }
+        let generation = loadGeneration
+        let axis = stillAxis
+        let origin: Double
+        switch axis {
+        case .origin(let settled): origin = settled
+        case .unsettled: return TimedStill(outcome: .yielded)
+        case .unrelated: return TimedStill(outcome: .unavailable)
+        }
+        let still = await extractor.timedThumbnail(
+            at: PresentationAxis.source(displayTime: seconds, origin: origin), maxWidth: maxWidth)
+        // A rebuild can change the route and the software clock can settle on another zero, and either
+        // moves the axis the caller is on.
+        guard generation == loadGeneration, axis == stillAxis else { return TimedStill(outcome: .yielded) }
+        return TimedStill(outcome: still.outcome, actualSeconds: still.actualSeconds.map {
+            PresentationAxis.display(sourcePTS: $0, origin: origin)
+        })
+    }
+
+    /// How the session's axis relates to the timestamps a second reader of the source decodes.
+    enum StillAxis: Equatable {
+        /// The source PTS shown at session second 0.
+        case origin(Double)
+        /// A load or an internal rebuild has not settled it yet.
+        case unsettled
+        /// There is no such single PTS.
+        case unrelated
+    }
+
+    var stillAxis: StillAxis {
+        guard !isLive, !displayAxisIsItemAxis else { return .unrelated }
+        switch videoRoute {
+        case .loopback:
+            // A disc title's origin arrives with the producer's first shift.
+            return latchedPresentationOrigin.map(StillAxis.origin) ?? .unsettled
+        case .software:
+            return softwareHost.map { .origin($0.sourceSeconds(forSession: 0)) } ?? .unsettled
+        case .none:
+            return state == .loading ? .unsettled : .unrelated
+        case .remoteBypass, .audio:
+            return .unrelated
+        }
     }
 
     /// Starvation signal for session-coupled extractors. Reads live state at call time (the
