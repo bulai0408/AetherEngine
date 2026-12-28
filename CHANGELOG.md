@@ -36,6 +36,9 @@ the public-API contract.
 - **A failed read no longer leaves `FrameExtractor` with half an index.** libavformat reads a Matroska file's Cues once.
   When that read failed or was cancelled, every later still searched the file for its cluster until the extractor closed.
   An open that has not given a picture without a failed read is now closed, and the next still reads the file again.
+- **Stills no longer stand back for good near the end of a title.** They wait until playback holds 3 s ahead, which the
+  last 3 s never have, so a viewer who paused there and scrubbed back got no preview. A buffer that reaches the end
+  now counts as enough, on the software path a reader that holds the rest of the file or a session that ended.
 
 ## [7.87.0] - 2026-12-26
 
