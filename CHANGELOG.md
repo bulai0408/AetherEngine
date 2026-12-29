@@ -38,7 +38,7 @@ the public-API contract.
   An open that has not given a picture without a failed read is now closed, and the next still reads the file again.
 - **Stills no longer stand back for good near the end of a title.** They wait until playback holds 3 s ahead, which the
   last 3 s never have, so a viewer who paused there and scrubbed back got no preview. A buffer that reaches the end
-  now counts as enough, on the software path a reader that holds the rest of the file or a session that ended.
+  now counts as enough, and so does a session that ended. On the software path the reader has to hold the rest of the file.
 
 ## [7.87.0] - 2026-12-26
 
